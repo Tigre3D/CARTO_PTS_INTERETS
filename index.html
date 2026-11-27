@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
 <meta charset="utf-8" />
 <title>Carte Mobile</title>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
@@ -12,7 +12,7 @@
 <style>
 * { box-sizing: border-box; }
 body { margin: 0; font-family: Arial, sans-serif; }
-#map { height: 100vh; }
+#map { height: 100dvh; }
 
 /* ── Spinner ── */
 #loader {
@@ -34,6 +34,72 @@ body { margin: 0; font-family: Arial, sans-serif; }
   animation: spin 0.7s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Barre de recherche ── */
+#search-bar {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 120px));
+  z-index: 1100;
+}
+#search-input-wrap {
+  display: flex;
+  align-items: center;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  padding: 6px 10px;
+  gap: 6px;
+}
+#search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 14px;
+  padding: 4px 2px;
+  min-width: 0;
+}
+#search-clear {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  color: #666;
+  display: none;
+  padding: 2px 6px;
+}
+#search-clear.visible { display: block; }
+#search-results {
+  margin-top: 6px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  max-height: 50vh;
+  overflow-y: auto;
+  display: none;
+}
+#search-results.visible { display: block; }
+.search-section-title {
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: #666;
+  padding: 8px 12px 4px;
+  background: #f8f9fa;
+}
+.search-result-item {
+  padding: 9px 12px;
+  border-top: 1px solid #eee;
+  cursor: pointer;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.search-result-item:hover { background: #f0f5ff; }
+.search-sub { font-size: 11px; color: #666; }
 
 /* ── Marqueur utilisateur pulsant ── */
 .user-marker {
@@ -70,10 +136,10 @@ body { margin: 0; font-family: Arial, sans-serif; }
 /* ── Bottom sheet ── */
 #panel {
   position: fixed;
-  bottom: -440px;
+  bottom: -480px;
   left: 0;
   width: 100%;
-  height: 440px;
+  height: 480px;
   background: white;
   border-top-left-radius: 18px;
   border-top-right-radius: 18px;
@@ -106,7 +172,7 @@ body { margin: 0; font-family: Arial, sans-serif; }
   color: white;
   padding: 3px 10px;
   border-radius: 20px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 #content p {
   margin: 7px 0;
@@ -122,6 +188,29 @@ body { margin: 0; font-family: Arial, sans-serif; }
   text-decoration: none;
 }
 #content a:hover { text-decoration: underline; }
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #eee;
+}
+.action-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.action-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-route { background: #e8f0fe; color: #1a56db; }
+.btn-share { background: #f1f3f4; color: #222; }
+.btn-edit  { background: #fef3c7; color: #92400e; }
+.btn-del   { background: #fee2e2; color: #991b1b; }
+.btn-primary { background: #3266ad; color: white; }
 
 /* ── Boutons carte ── */
 .map-btn {
@@ -144,13 +233,28 @@ body { margin: 0; font-family: Arial, sans-serif; }
   padding: 10px 14px;
   font-size: 12px;
   display: none;
-  min-width: 200px;
-  max-height: 70vh;
+  min-width: 210px;
+  max-height: 65vh;
   overflow-y: auto;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   margin-bottom: 6px;
 }
 #legend.visible { display: block; }
+.legend-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.legend-bulk {
+  font-size: 11px;
+  color: #3266ad;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  text-decoration: underline;
+}
 .legend-item {
   display: flex;
   align-items: center;
@@ -168,7 +272,7 @@ body { margin: 0; font-family: Arial, sans-serif; }
   flex-shrink: 0;
 }
 .legend-checkbox {
-  margin-right: 6px;
+  margin-right: 4px;
   cursor: pointer;
 }
 
@@ -196,14 +300,12 @@ body { margin: 0; font-family: Arial, sans-serif; }
   background: #254a80;
   transform: scale(1.05);
 }
+#add-point-btn.hidden { display: none; }
 
 /* ── Mire (crosshair) ── */
 #crosshair-container {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   display: none;
   z-index: 2000;
   pointer-events: none;
@@ -250,12 +352,10 @@ body { margin: 0; font-family: Arial, sans-serif; }
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   z-index: 2001;
   pointer-events: none;
-  font-family: Arial, sans-serif;
   max-width: 85vw;
   text-align: center;
   line-height: 1.5;
   color: #222;
-  /* Animation douce à l'apparition du texte */
   transition: opacity 0.2s;
 }
 #coords-display.loading { opacity: 0.55; }
@@ -274,7 +374,9 @@ body { margin: 0; font-family: Arial, sans-serif; }
   pointer-events: auto;
   display: none;
   gap: 10px;
+  flex-direction: row;
 }
+#validation-panel.active { display: flex; }
 #validation-panel button {
   padding: 8px 16px;
   border: none;
@@ -283,7 +385,6 @@ body { margin: 0; font-family: Arial, sans-serif; }
   font-size: 14px;
   font-weight: bold;
   transition: background 0.2s, transform 0.1s;
-  pointer-events: auto;
 }
 #validation-panel button:hover { transform: scale(1.04); }
 #validation-panel #validate-btn { background: #3266ad; color: white; }
@@ -291,7 +392,53 @@ body { margin: 0; font-family: Arial, sans-serif; }
 #validation-panel #cancel-btn { background: #f0f0f0; color: #333; }
 #validation-panel #cancel-btn:hover { background: #e0e0e0; }
 
+/* ── Modale Création / Édition / PIN ── */
+#modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 3000;
+}
+#modal-backdrop.open { display: flex; }
+#modal-box {
+  background: white;
+  width: 100%;
+  max-width: 440px;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+#modal-box h4 { margin: 0 0 12px; font-size: 16px; }
+.form-group { margin-bottom: 10px; }
+.form-group label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #444; }
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+}
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
 @media (max-width: 768px) {
+  #search-bar { width: calc(100vw - 122px); }
   #legend { max-height: 50vh; margin-bottom: 10px; }
   #validation-panel { width: 90%; flex-direction: column; }
   #validation-panel button { width: 100%; }
@@ -301,6 +448,16 @@ body { margin: 0; font-family: Arial, sans-serif; }
 
 <body>
 <div id="loader"><div class="spinner"></div></div>
+
+<div id="search-bar">
+  <div id="search-input-wrap">
+    <span>🔎</span>
+    <input id="search-input" type="search" placeholder="Chercher une adresse ou un point…" autocomplete="off" />
+    <button id="search-clear" type="button" aria-label="Effacer">✕</button>
+  </div>
+  <div id="search-results"></div>
+</div>
+
 <div id="map"></div>
 
 <div id="panel">
@@ -308,16 +465,20 @@ body { margin: 0; font-family: Arial, sans-serif; }
   <div id="content"></div>
 </div>
 
-<button id="add-point-btn">+</button>
+<button id="add-point-btn" type="button" aria-label="Ajouter un point">+</button>
 
 <div id="crosshair-container">
   <div id="crosshair"></div>
   <div id="coords-display">📍 Recherche de l'adresse…</div>
 </div>
 
-<div id="validation-panel" style="display:none; flex-direction:row;">
-  <button id="validate-btn">✅ Valider</button>
-  <button id="cancel-btn">✖ Annuler</button>
+<div id="validation-panel">
+  <button id="validate-btn" type="button">✅ Valider</button>
+  <button id="cancel-btn" type="button">✖ Annuler</button>
+</div>
+
+<div id="modal-backdrop" role="dialog" aria-modal="true">
+  <div id="modal-box"></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -325,8 +486,8 @@ body { margin: 0; font-family: Arial, sans-serif; }
 
 <script>
 /* ══ CONFIG ══════════════════════════════════════════════════════════════ */
-const API_URL  = "https://script.google.com/macros/s/AKfycbwftOih95jjdQRT3if2z9Tkowm2gJQxZa8ZdwVK-Acc1TOReFEnO9fn8V-CD3rglSzT1w/exec";
-const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfEX_UE8x8YAh7RypfVLBaZdMAH_u85SIJFnJKfZ3tSc_bpxw/viewform";
+const API_URL   = "https://script.google.com/macros/s/AKfycbx5bK1fgdtIhF38Q3dZOQfM3rsP4il3Re-Tju12H5WdHOQSBrdhm-g8WEi5T-bjzJsGrA/exec";
+const CACHE_KEY = "carte_mobile_pois_v2";
 
 const COLORS = {
   "Hôtel":         "#3266ad",
@@ -338,9 +499,36 @@ const COLORS = {
   "Autre":         "#757575"
 };
 
+let allItems = [];
+let lastUserLatLng = null;
+
+/* ══ UTILITAIRES ═════════════════════════════════════════════════════════ */
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function parseCoord(val) {
+  if (val === null || val === undefined || val === "") return NaN;
+  return parseFloat(String(val).trim().replace(",", "."));
+}
+
+function isSafeHref(href) {
+  return /^(https?:|tel:)/i.test(href);
+}
+
+function formatDistance(meters) {
+  if (typeof meters !== "number" || isNaN(meters)) return null;
+  return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+}
+
 /* ══ CARTE ═══════════════════════════════════════════════════════════════ */
 const map = L.map('map', { zoomControl: false }).setView([46.8, 2.5], 6);
-// Fond principal : Plan IGN V2 (Géoplateforme), gratuit et sans clé API.
+
 const ignPlan = L.tileLayer(
   'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
   {
@@ -351,7 +539,16 @@ const ignPlan = L.tileLayer(
   }
 ).addTo(map);
 
-// Fond de secours sélectionnable si le service IGN est momentanément indisponible.
+const ignOrtho = L.tileLayer(
+  'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+  {
+    attribution: 'Photo aérienne © <a href="https://www.ign.fr/" target="_blank" rel="noopener">IGN</a> – Géoplateforme',
+    minZoom: 0,
+    maxNativeZoom: 19,
+    maxZoom: 22
+  }
+);
+
 const osmFallback = L.tileLayer(
   'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
   {
@@ -361,10 +558,10 @@ const osmFallback = L.tileLayer(
   }
 );
 
-// Permet de basculer entre le Plan IGN et le fond de secours OpenStreetMap.
 L.control.layers(
   {
     'Plan IGN (par défaut)': ignPlan,
+    'Photo aérienne IGN': ignOrtho,
     'OpenStreetMap (secours)': osmFallback
   },
   null,
@@ -375,7 +572,7 @@ L.control.zoom({ position: 'topright' }).addTo(map);
 
 /* ══ CLUSTERS PAR TYPE ═══════════════════════════════════════════════════ */
 if (typeof L.markerClusterGroup !== 'function') {
-  throw new Error("La bibliothèque Leaflet.markercluster n'a pas pu être chargée. Rechargez la page ou vérifiez l'accès à cdn.jsdelivr.net.");
+  throw new Error("La bibliothèque Leaflet.markercluster n'a pas pu être chargée.");
 }
 
 const clusterGroups = {};
@@ -399,6 +596,7 @@ const userIcon = L.divIcon({
 
 let userMarker = null;
 function setUserPos(latlng) {
+  lastUserLatLng = L.latLng(latlng[0], latlng[1]);
   if (!userMarker) {
     userMarker = L.marker(latlng, { icon: userIcon, zIndexOffset: 2000 })
       .addTo(map).bindPopup("📍 Vous êtes ici");
@@ -406,11 +604,14 @@ function setUserPos(latlng) {
     userMarker.setLatLng(latlng);
   }
 }
-navigator.geolocation.watchPosition(
-  pos => setUserPos([pos.coords.latitude, pos.coords.longitude]),
-  null,
-  { enableHighAccuracy: true }
-);
+
+if ('geolocation' in navigator) {
+  navigator.geolocation.watchPosition(
+    pos => setUserPos([pos.coords.latitude, pos.coords.longitude]),
+    null,
+    { enableHighAccuracy: true }
+  );
+}
 
 /* Bouton centrer */
 const locateCtrl = L.control({ position: 'topleft' });
@@ -420,15 +621,40 @@ locateCtrl.onAdd = function () {
   div.title = "Ma position";
   L.DomEvent.disableClickPropagation(div);
   div.addEventListener('click', () => {
-    navigator.geolocation.getCurrentPosition(pos => {
-      const ll = [pos.coords.latitude, pos.coords.longitude];
-      setUserPos(ll);
-      map.setView(ll, 14);
-    });
+    if (!('geolocation' in navigator)) {
+      alert("La géolocalisation n'est pas disponible sur cet appareil.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const ll = [pos.coords.latitude, pos.coords.longitude];
+        setUserPos(ll);
+        map.setView(ll, 14);
+      },
+      err => {
+        const msg = err.code === err.PERMISSION_DENIED
+          ? "Autorisez l'accès à la position dans les paramètres du navigateur."
+          : "Impossible de récupérer votre position actuelle.";
+        alert(msg);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
   });
   return div;
 };
 locateCtrl.addTo(map);
+
+/* Bouton actualiser */
+const refreshCtrl = L.control({ position: 'topleft' });
+refreshCtrl.onAdd = function () {
+  const div = L.DomUtil.create('div', 'map-btn');
+  div.innerHTML = "🔄";
+  div.title = "Actualiser les données";
+  L.DomEvent.disableClickPropagation(div);
+  div.addEventListener('click', () => loadPois(true));
+  return div;
+};
+refreshCtrl.addTo(map);
 
 /* ══ LÉGENDE INTERACTIVE ═════════════════════════════════════════════════ */
 const legendCtrl = L.control({ position: 'topleft' });
@@ -436,27 +662,49 @@ legendCtrl.onAdd = function () {
   const container = L.DomUtil.create('div', 'legend-container');
   const leg = document.createElement('div');
   leg.id = 'legend';
-  leg.innerHTML = '<strong style="font-size:13px;display:block;margin-bottom:8px;">Filtres</strong>';
+  leg.innerHTML = `
+    <div class="legend-header">
+      <strong style="font-size:13px;">Filtres</strong>
+      <span>
+        <button type="button" class="legend-bulk" id="check-all">Tous</button> ·
+        <button type="button" class="legend-bulk" id="uncheck-all">Aucun</button>
+      </span>
+    </div>
+  `;
 
-  Object.entries(COLORS).forEach(([label, color]) => {
+  Object.entries(COLORS).forEach(([label, color], idx) => {
+    const inputId = `filter-${idx}`;
     const item = document.createElement('div');
     item.className = 'legend-item';
     item.innerHTML = `
-      <input type="checkbox" class="legend-checkbox" id="filter-${label}" checked>
-      <div class="legend-dot" style="background:${color};"></div>
-      <label for="filter-${label}" style="cursor:pointer;">${label}</label>
+      <input type="checkbox" class="legend-checkbox" id="${inputId}" data-type="${escapeHtml(label)}" checked>
+      <div class="legend-dot" style="background:${escapeHtml(color)};"></div>
+      <label for="${inputId}" style="cursor:pointer;">${escapeHtml(label)}</label>
     `;
     leg.appendChild(item);
   });
 
   L.DomEvent.disableClickPropagation(leg);
   L.DomEvent.on(leg, 'touchstart touchend mousedown mouseup', L.DomEvent.stopPropagation);
+
   leg.addEventListener('change', e => {
     if (e.target.classList.contains('legend-checkbox')) {
-      const type = e.target.id.replace('filter-', '');
+      const type = e.target.dataset.type;
       filters[type] = e.target.checked;
       updateMarkersVisibility();
     }
+  });
+
+  leg.querySelector('#check-all').addEventListener('click', () => {
+    Object.keys(filters).forEach(k => filters[k] = true);
+    leg.querySelectorAll('.legend-checkbox').forEach(cb => cb.checked = true);
+    updateMarkersVisibility();
+  });
+
+  leg.querySelector('#uncheck-all').addEventListener('click', () => {
+    Object.keys(filters).forEach(k => filters[k] = false);
+    leg.querySelectorAll('.legend-checkbox').forEach(cb => cb.checked = false);
+    updateMarkersVisibility();
   });
 
   const btn = document.createElement('div');
@@ -490,32 +738,89 @@ const handle  = document.getElementById("handle");
 
 function fieldHtml(icon, value, href) {
   if (!value || String(value).trim() === "" || value === "undefined" || value === "null") return "";
-  const inner = href ? `<a href="${href}" target="_blank">${value}</a>` : value;
-  return `<p><span>${icon}</span><span>${inner}</span></p>`;
+  const safeVal = escapeHtml(String(value).trim());
+  const safeIcon = escapeHtml(icon);
+  const inner = (href && isSafeHref(href))
+    ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${safeVal}</a>`
+    : safeVal;
+  return `<p><span>${safeIcon}</span><span>${inner}</span></p>`;
 }
 
 function openPanel(item) {
-  const type    = item["Type de point d'intérêt"] || "Point d'intérêt";
-  const adresse = item["Adresse"] || "";
-  const contact = item["Contact(s)"] || "";
-  const phone   = item["Téléphone(s)"] || "";
-  const avis    = item["Avis"] || "";
-  const date    = item["Date de la dernière visite"] || "";
-  const comm    = item["Commentaires"] || "";
-  const color    = COLORS[type] || COLORS["Autre"];
-  const mapsHref = adresse ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adresse)}` : null;
-  const telHref  = phone   ? `tel:${phone}` : null;
+  const type      = item["Type de point d'intérêt"] || "Point d'intérêt";
+  const adresse   = item["Adresse"] || "";
+  const contact   = item["Contact(s)"] || "";
+  const phone     = item["Téléphone(s)"] || "";
+  const avis      = item["Avis"] || "";
+  const comm      = item["Commentaire"] || "";
+  const dateCrea  = item["Date de création"] || "";
+  const dateModif = item["Date de modification"] || "";
+  const color     = COLORS[type] || COLORS["Autre"];
+
+  const lat = parseCoord(item["Latitude"]);
+  const lon = parseCoord(item["Longitude"]);
+  const hasCoords = !isNaN(lat) && !isNaN(lon);
+
+  const distText = (hasCoords && lastUserLatLng)
+    ? formatDistance(lastUserLatLng.distanceTo([lat, lon]))
+    : null;
+
+  const mapsHref = adresse
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adresse)}`
+    : (hasCoords ? `https://www.google.com/maps/search/?api=1&query=${lat},${lon}` : null);
+
+  const routeHref = hasCoords
+    ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`
+    : (adresse ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(adresse)}` : null);
+
+  const cleanPhone = String(phone).replace(/[^+\d]/g, "");
+  const telHref  = cleanPhone ? `tel:${cleanPhone}` : null;
+
+  const dateInfo = dateModif
+    ? `Créé le ${dateCrea || "—"} (modifié le ${dateModif})`
+    : (dateCrea ? `Créé le ${dateCrea}` : "");
 
   content.innerHTML = `
-    <h3>${type}</h3>
-    <span class="type-badge" style="background:${color};">${type}</span>
+    <h3>${escapeHtml(type)}</h3>
+    <span class="type-badge" style="background:${escapeHtml(color)};">${escapeHtml(type)}</span>
+    ${distText ? fieldHtml("📏", `À ${distText} de votre position`) : ""}
     ${fieldHtml("📍", adresse, mapsHref)}
     ${fieldHtml("👤", contact)}
     ${fieldHtml("📞", phone, telHref)}
     ${fieldHtml("⭐", avis)}
-    ${fieldHtml("📅", date)}
     ${fieldHtml("💬", comm)}
+    ${fieldHtml("📅", dateInfo)}
+    <div class="panel-actions">
+      ${routeHref ? `<button type="button" class="action-btn btn-route" id="btn-route">🧭 Itinéraire</button>` : ""}
+      <button type="button" class="action-btn btn-share" id="btn-share">📤 Partager</button>
+      ${item.id ? `<button type="button" class="action-btn btn-edit" id="btn-edit">✏️ Modifier</button>` : ""}
+      ${item.id ? `<button type="button" class="action-btn btn-del" id="btn-del">🗑️ Supprimer</button>` : ""}
+    </div>
   `;
+
+  if (routeHref) {
+    content.querySelector('#btn-route').addEventListener('click', () => {
+      window.open(routeHref, '_blank', 'noopener,noreferrer');
+    });
+  }
+
+  content.querySelector('#btn-share').addEventListener('click', async () => {
+    const shareText = `${type}${adresse ? " — " + adresse : ""}${hasCoords ? ` (${lat.toFixed(5)}, ${lon.toFixed(5)})` : ""}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: type, text: shareText }); return; } catch {}
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(shareText);
+      alert("Infos copiées dans le presse-papiers.");
+    }
+  });
+
+  const editBtn = content.querySelector('#btn-edit');
+  if (editBtn) editBtn.addEventListener('click', () => openEditModal(item));
+
+  const delBtn = content.querySelector('#btn-del');
+  if (delBtn) delBtn.addEventListener('click', () => openDeleteModal(item));
+
   panel.classList.add("open");
 }
 
@@ -527,48 +832,406 @@ handle.addEventListener('touchmove', e => {
   if (e.touches[0].clientY - swipeY > 60) panel.classList.remove("open");
 }, { passive: true });
 
-/* ══ ICÔNES POI ══════════════════════════════════════════════════════════ */
+/* ══ ICÔNES POI & RENDU ══════════════════════════════════════════════════ */
 function makePOIIcon(type) {
   const color = COLORS[type] || COLORS["Autre"];
   return L.divIcon({
     className: 'poi-marker',
-    html: `<div style="background:${color};width:22px;height:22px;border-radius:50%;border:3px solid white;box-shadow:0 1px 5px rgba(0,0,0,0.4);"></div>`,
+    html: `<div style="background:${escapeHtml(color)};width:22px;height:22px;border-radius:50%;border:3px solid white;box-shadow:0 1px 5px rgba(0,0,0,0.4);"></div>`,
     iconSize: [22, 22],
     iconAnchor: [11, 11]
   });
 }
 
-/* ══ DONNÉES ═════════════════════════════════════════════════════════════ */
-fetch(API_URL)
-  .then(res => {
+function renderPois(data) {
+  allItems = Array.isArray(data) ? data : [];
+  Object.values(clusterGroups).forEach(g => {
+    g.clearLayers();
+    if (map.hasLayer(g)) map.removeLayer(g);
+  });
+
+  allItems.forEach(item => {
+    const lat = parseCoord(item["Latitude"]);
+    const lon = parseCoord(item["Longitude"]);
+    if (isNaN(lat) || isNaN(lon)) return;
+
+    const type  = item["Type de point d'intérêt"] || "Autre";
+    const group = clusterGroups[type] || clusterGroups["Autre"];
+
+    L.marker([lat, lon], { icon: makePOIIcon(type) })
+      .on('click', function (e) {
+        L.DomEvent.stopPropagation(e);
+        openPanel(item);
+      })
+      .addTo(group);
+  });
+
+  updateMarkersVisibility();
+}
+
+async function loadPois(showLoader = true) {
+  const loader = document.getElementById('loader');
+  if (showLoader) loader.classList.remove('hidden');
+
+  try {
+    const res = await fetch(API_URL);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
-  })
-  .then(data => {
-    data.forEach(item => {
-      const lat = parseFloat(item["Latitude"]);
-      const lon = parseFloat(item["Longitude"]);
-      if (isNaN(lat) || isNaN(lon)) return;
-
-      const type  = item["Type de point d'intérêt"] || "Autre";
-      const group = clusterGroups[type] || clusterGroups["Autre"];
-
-      L.marker([lat, lon], { icon: makePOIIcon(type) })
-        .bindPopup(`<b>${type}</b><br>${item["Adresse"] || ""}`)
-        .on('click', function (e) {
-          L.DomEvent.stopPropagation(e);
-          openPanel(item);
-        })
-        .addTo(group);
-    });
-    Object.values(clusterGroups).forEach(g => map.addLayer(g));
-  })
-  .catch(err => {
+    const data = await res.json();
+    localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+    renderPois(data);
+  } catch (err) {
     console.error("Erreur chargement :", err);
-    content.innerHTML = `<p style="color:#c00;">⚠️ Impossible de charger les données.<br><small>${err.message}</small></p>`;
-    panel.classList.add("open");
-  })
-  .finally(() => document.getElementById('loader').classList.add('hidden'));
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) {
+      renderPois(JSON.parse(cached));
+      content.innerHTML = `<p style="color:#b45309;">⚠️ Mode hors ligne : affichage des données en cache.</p>`;
+      panel.classList.add("open");
+    } else {
+      content.innerHTML = `<p style="color:#c00;">⚠️ Impossible de charger les données.<br><small>${escapeHtml(err.message)}</small></p>`;
+      panel.classList.add("open");
+    }
+  } finally {
+    loader.classList.add('hidden');
+  }
+}
+
+loadPois(true);
+
+/* ══ MODALES : CRÉATION (SANS PIN) & MODIF / SUPPR (AVEC PIN) ════════════ */
+const modalBackdrop = document.getElementById('modal-backdrop');
+const modalBox      = document.getElementById('modal-box');
+
+function closeModal() {
+  modalBackdrop.classList.remove('open');
+  modalBox.innerHTML = "";
+}
+modalBackdrop.addEventListener('click', e => {
+  if (e.target === modalBackdrop) closeModal();
+});
+
+async function sendMutation(bodyObj) {
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(bodyObj)
+  });
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || "Erreur serveur");
+  return json;
+}
+
+function getTypeOptionsHtml(selectedType = "Autre") {
+  return Object.keys(COLORS).map(t =>
+    `<option value="${escapeHtml(t)}" ${selectedType === t ? "selected" : ""}>${escapeHtml(t)}</option>`
+  ).join("");
+}
+
+/* Création d'un point (sans code PIN) */
+function openCreateModal(latlng, detectedAddress) {
+  modalBox.innerHTML = `
+    <h4>➕ Nouveau point d'intérêt</h4>
+    <form id="create-form">
+      <div class="form-group">
+        <label>Type de point d'intérêt *</label>
+        <select name="Type de point d'intérêt" required>${getTypeOptionsHtml("Hôtel")}</select>
+      </div>
+      <div class="form-group">
+        <label>Adresse</label>
+        <input type="text" name="Adresse" value="${escapeHtml(detectedAddress)}" />
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label>Latitude</label>
+          <input type="text" name="Latitude" value="${latlng.lat.toFixed(6)}" required />
+        </div>
+        <div class="form-group">
+          <label>Longitude</label>
+          <input type="text" name="Longitude" value="${latlng.lng.toFixed(6)}" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Contact(s)</label>
+        <input type="text" name="Contact(s)" placeholder="Nom, fonction…" />
+      </div>
+      <div class="form-group">
+        <label>Téléphone(s)</label>
+        <input type="tel" name="Téléphone(s)" placeholder="06 00 00 00 00" />
+      </div>
+      <div class="form-group">
+        <label>Avis</label>
+        <input type="text" name="Avis" placeholder="Ex : Très bien, accès facile…" />
+      </div>
+      <div class="form-group">
+        <label>Commentaire</label>
+        <textarea name="Commentaire" rows="2" placeholder="Infos utiles sur place…"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="action-btn btn-share" id="modal-cancel">Annuler</button>
+        <button type="submit" class="action-btn btn-primary" id="modal-submit">Enregistrer</button>
+      </div>
+    </form>
+  `;
+
+  modalBackdrop.classList.add('open');
+  modalBox.querySelector('#modal-cancel').addEventListener('click', closeModal);
+
+  modalBox.querySelector('#create-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const submitBtn = modalBox.querySelector('#modal-submit');
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Enregistrement…";
+
+    const fd = new FormData(e.target);
+    const fields = {};
+    for (const [k, v] of fd.entries()) {
+      fields[k] = (k === "Latitude" || k === "Longitude")
+        ? String(v).trim().replace(",", ".")
+        : String(v).trim();
+    }
+
+    try {
+      await sendMutation({ action: "create", fields });
+      closeModal();
+      resetCrosshair();
+      await loadPois(true);
+    } catch (err) {
+      alert("Erreur lors de l'ajout : " + err.message);
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Enregistrer";
+    }
+  });
+}
+
+/* Modification d'un point (protégée par code PIN) */
+function openEditModal(item) {
+  modalBox.innerHTML = `
+    <h4>✏️ Modifier le point (${escapeHtml(item.id)})</h4>
+    <form id="edit-form">
+      <div class="form-group">
+        <label>Type de point d'intérêt</label>
+        <select name="Type de point d'intérêt">${getTypeOptionsHtml(item["Type de point d'intérêt"])}</select>
+      </div>
+      <div class="form-group">
+        <label>Adresse</label>
+        <input type="text" name="Adresse" value="${escapeHtml(item["Adresse"] || "")}" />
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label>Latitude</label>
+          <input type="text" name="Latitude" value="${escapeHtml(item["Latitude"] || "")}" />
+        </div>
+        <div class="form-group">
+          <label>Longitude</label>
+          <input type="text" name="Longitude" value="${escapeHtml(item["Longitude"] || "")}" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Contact(s)</label>
+        <input type="text" name="Contact(s)" value="${escapeHtml(item["Contact(s)"] || "")}" />
+      </div>
+      <div class="form-group">
+        <label>Téléphone(s)</label>
+        <input type="text" name="Téléphone(s)" value="${escapeHtml(item["Téléphone(s)"] || "")}" />
+      </div>
+      <div class="form-group">
+        <label>Avis</label>
+        <input type="text" name="Avis" value="${escapeHtml(item["Avis"] || "")}" />
+      </div>
+      <div class="form-group">
+        <label>Commentaire</label>
+        <textarea name="Commentaire" rows="2">${escapeHtml(item["Commentaire"] || "")}</textarea>
+      </div>
+      <div class="form-group">
+        <label>Code PIN *</label>
+        <input type="password" name="pin" required placeholder="Votre code PIN" autocomplete="off" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="action-btn btn-share" id="modal-cancel">Annuler</button>
+        <button type="submit" class="action-btn btn-primary" id="modal-submit">Enregistrer</button>
+      </div>
+    </form>
+  `;
+
+  modalBackdrop.classList.add('open');
+  modalBox.querySelector('#modal-cancel').addEventListener('click', closeModal);
+
+  modalBox.querySelector('#edit-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const submitBtn = modalBox.querySelector('#modal-submit');
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Enregistrement…";
+
+    const fd = new FormData(e.target);
+    const pin = fd.get("pin");
+    const fields = {};
+    for (const [k, v] of fd.entries()) {
+      if (k === "pin") continue;
+      fields[k] = (k === "Latitude" || k === "Longitude")
+        ? String(v).trim().replace(",", ".")
+        : String(v).trim();
+    }
+
+    try {
+      await sendMutation({ action: "update", id: item.id, pin, fields });
+      closeModal();
+      panel.classList.remove("open");
+      await loadPois(true);
+    } catch (err) {
+      alert("Erreur : " + err.message);
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Enregistrer";
+    }
+  });
+}
+
+/* Suppression d'un point (protégée par code PIN) */
+function openDeleteModal(item) {
+  modalBox.innerHTML = `
+    <h4>🗑️ Supprimer ce point ?</h4>
+    <p style="font-size:13px;color:#555;">
+      <strong>${escapeHtml(item["Type de point d'intérêt"] || "Point")}</strong><br>
+      ${escapeHtml(item["Adresse"] || item.id)}
+    </p>
+    <form id="del-form">
+      <div class="form-group">
+        <label>Code PIN pour confirmer *</label>
+        <input type="password" name="pin" required placeholder="Votre code PIN" autocomplete="off" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="action-btn btn-share" id="modal-cancel">Annuler</button>
+        <button type="submit" class="action-btn btn-del" id="modal-submit">Supprimer</button>
+      </div>
+    </form>
+  `;
+
+  modalBackdrop.classList.add('open');
+  modalBox.querySelector('#modal-cancel').addEventListener('click', closeModal);
+
+  modalBox.querySelector('#del-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const submitBtn = modalBox.querySelector('#modal-submit');
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Suppression…";
+
+    const pin = new FormData(e.target).get("pin");
+    try {
+      await sendMutation({ action: "delete", id: item.id, pin });
+      closeModal();
+      panel.classList.remove("open");
+      await loadPois(true);
+    } catch (err) {
+      alert("Erreur : " + err.message);
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Supprimer";
+    }
+  });
+}
+
+/* ══ RECHERCHE (ADRESSE BAN + POINTS EXISTANTS) ══════════════════════════ */
+const searchInput   = document.getElementById('search-input');
+const searchClear   = document.getElementById('search-clear');
+const searchResults = document.getElementById('search-results');
+let searchTimer     = null;
+
+function hideSearchResults() {
+  searchResults.classList.remove('visible');
+}
+
+searchClear.addEventListener('click', () => {
+  searchInput.value = "";
+  searchClear.classList.remove('visible');
+  hideSearchResults();
+});
+
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim();
+  searchClear.classList.toggle('visible', q.length > 0);
+  clearTimeout(searchTimer);
+
+  if (q.length < 2) {
+    hideSearchResults();
+    return;
+  }
+
+  searchTimer = setTimeout(async () => {
+    const qLower = q.toLowerCase();
+    const matchingPois = allItems.filter(it => {
+      const hay = [
+        it["Type de point d'intérêt"],
+        it["Adresse"],
+        it["Contact(s)"],
+        it["Commentaire"]
+      ].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(qLower);
+    }).slice(0, 6);
+
+    let banFeatures = [];
+    try {
+      const res = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&limit=5`);
+      if (res.ok) {
+        const json = await res.json();
+        banFeatures = json.features || [];
+      }
+    } catch {}
+
+    let html = "";
+    if (matchingPois.length) {
+      html += `<div class="search-section-title">Points enregistrés</div>`;
+      matchingPois.forEach(p => {
+        const lat = parseCoord(p["Latitude"]);
+        const lon = parseCoord(p["Longitude"]);
+        const dist = (!isNaN(lat) && !isNaN(lon) && lastUserLatLng)
+          ? formatDistance(lastUserLatLng.distanceTo([lat, lon])) : null;
+        html += `
+          <div class="search-result-item" data-kind="poi" data-lat="${lat}" data-lon="${lon}" data-id="${escapeHtml(p.id || "")}">
+            <div>
+              <strong>${escapeHtml(p["Type de point d'intérêt"] || "Point")}</strong>
+              <div class="search-sub">${escapeHtml(p["Adresse"] || p["Contact(s)"] || "")}</div>
+            </div>
+            ${dist ? `<span class="search-sub">${escapeHtml(dist)}</span>` : ""}
+          </div>
+        `;
+      });
+    }
+
+    if (banFeatures.length) {
+      html += `<div class="search-section-title">Adresses</div>`;
+      banFeatures.forEach(f => {
+        const [lon, lat] = f.geometry.coordinates;
+        html += `
+          <div class="search-result-item" data-kind="addr" data-lat="${lat}" data-lon="${lon}">
+            <div>
+              <strong>${escapeHtml(f.properties.label)}</strong>
+              <div class="search-sub">${escapeHtml(f.properties.context || "")}</div>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    if (!html) {
+      html = `<div class="search-result-item"><span class="search-sub">Aucun résultat</span></div>`;
+    }
+
+    searchResults.innerHTML = html;
+    searchResults.classList.add('visible');
+
+    searchResults.querySelectorAll('.search-result-item[data-lat]').forEach(el => {
+      el.addEventListener('click', () => {
+        const lat = parseFloat(el.dataset.lat);
+        const lon = parseFloat(el.dataset.lon);
+        if (!isNaN(lat) && !isNaN(lon)) {
+          map.setView([lat, lon], 16);
+        }
+        if (el.dataset.kind === "poi") {
+          const found = allItems.find(x => String(x.id || "") === el.dataset.id);
+          if (found) openPanel(found);
+        }
+        hideSearchResults();
+      });
+    });
+  }, 250);
+});
 
 /* ══ BOUTON "+" ET MIRE ══════════════════════════════════════════════════ */
 const addPointBtn        = document.getElementById('add-point-btn');
@@ -578,52 +1241,42 @@ const validationPanel    = document.getElementById('validation-panel');
 const validateBtn        = document.getElementById('validate-btn');
 const cancelBtn          = document.getElementById('cancel-btn');
 
-let selectedLatLng = null;
-let currentAddress = "";
-let geocodeTimer   = null;
+let selectedLatLng    = null;
+let currentAddress    = "";
+let geocodeTimer      = null;
+let geocodeController = null;
 
-/* Ouvre le mode mire */
 addPointBtn.addEventListener('click', () => {
+  panel.classList.remove('open');
+  hideSearchResults();
+  addPointBtn.classList.add('hidden');
   crosshairContainer.classList.add('active');
-  validationPanel.style.display = 'flex';
+  validationPanel.classList.add('active');
   updateCoords();
   map.on('move', updateCoords);
 });
 
-/* ── Géocodage inverse Nominatim avec numéro de rue ── */
 async function reverseGeocode(lat, lng) {
-  const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=fr&zoom=18&addressdetails=1`;
+  if (geocodeController) geocodeController.abort();
+  geocodeController = new AbortController();
+
+  const url = `https://api-adresse.data.gouv.fr/reverse/?lon=${lng}&lat=${lat}`;
   try {
-    const res  = await fetch(url, { headers: { 'Accept-Language': 'fr' } });
+    const res = await fetch(url, { signal: geocodeController.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-
-    if (!data.address) return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-
-    const a = data.address;
-
-    // Reconstruction précise : numéro + rue + CP + ville
-    const numero = a.house_number || "";
-    const rue    = a.road || a.pedestrian || a.footway || a.path || "";
-    const cp     = a.postcode || "";
-    const ville  = a.city || a.town || a.village || a.hamlet || "";
-
-    if (rue) {
-      // Ex : "12 Rue de la Paix 75001 Paris"
-      return [numero, rue, cp, ville].filter(Boolean).join(" ").trim();
+    if (data.features && data.features.length > 0) {
+      return data.features[0].properties.label;
     }
-
-    // Fallback sur display_name si pas de rue identifiable
-    return data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-
-  } catch {
+    return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  } catch (err) {
+    if (err.name === 'AbortError') return null;
     return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
   }
 }
 
-/* ── Mise à jour de l'affichage avec debounce 600 ms ── */
 function updateCoords() {
   if (!crosshairContainer.classList.contains('active')) return;
-
   selectedLatLng = map.getCenter();
   coordsDisplay.textContent = "📍 Recherche de l'adresse…";
   coordsDisplay.classList.add('loading');
@@ -632,13 +1285,14 @@ function updateCoords() {
   clearTimeout(geocodeTimer);
   geocodeTimer = setTimeout(async () => {
     const { lat, lng } = selectedLatLng;
-    currentAddress = await reverseGeocode(lat, lng);
+    const addr = await reverseGeocode(lat, lng);
+    if (addr === null) return;
+    currentAddress = addr;
     coordsDisplay.textContent = `📍 ${currentAddress}`;
     coordsDisplay.classList.remove('loading');
-  }, 600);
+  }, 450);
 }
 
-/* ── Valider : copie l'adresse + ouvre le formulaire ── */
 validateBtn.addEventListener('click', () => {
   if (!selectedLatLng) {
     alert("Veuillez déplacer la carte pour centrer la mire.");
@@ -648,31 +1302,21 @@ validateBtn.addEventListener('click', () => {
     alert("L'adresse est en cours de recherche, réessayez dans un instant.");
     return;
   }
-
-  navigator.clipboard.writeText(currentAddress)
-    .then(() => {
-      alert(`✅ Adresse copiée :\n${currentAddress}\n\nCollez-la dans le formulaire qui va s'ouvrir.`);
-      window.open(FORM_URL, '_blank');
-      resetCrosshair();
-    })
-    .catch(() => {
-      prompt("Copiez cette adresse puis collez-la dans le formulaire :", currentAddress);
-      window.open(FORM_URL, '_blank');
-      resetCrosshair();
-    });
+  openCreateModal(selectedLatLng, currentAddress);
 });
 
-/* ── Annuler : retour au mode explorateur ── */
 cancelBtn.addEventListener('click', resetCrosshair);
 
-/* ── Réinitialise le mode mire ── */
 function resetCrosshair() {
   crosshairContainer.classList.remove('active');
-  validationPanel.style.display = 'none';
+  validationPanel.classList.remove('active');
+  addPointBtn.classList.remove('hidden');
   map.off('move', updateCoords);
   clearTimeout(geocodeTimer);
+  if (geocodeController) geocodeController.abort();
   selectedLatLng = null;
   currentAddress = "";
+  coordsDisplay.textContent = "📍 Recherche de l'adresse…";
   coordsDisplay.classList.remove('loading');
 }
 </script>
