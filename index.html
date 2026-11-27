@@ -18,6 +18,11 @@ body { margin: 0; font-family: Arial, sans-serif; }
 .leaflet-top.leaflet-right {
   z-index: 1200;
 }
+.leaflet-bottom.leaflet-left {
+  z-index: 1150;
+  margin-bottom: 14px;
+  margin-left: 10px;
+}
 .leaflet-control-layers-expanded {
   z-index: 1250;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
@@ -359,15 +364,15 @@ body { margin: 0; font-family: Arial, sans-serif; }
 /* ── Bulle d'adresse ── */
 #coords-display {
   position: fixed;
-  bottom: 100px;
+  bottom: 104px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.96);
   padding: 10px 16px;
   border-radius: 10px;
   font-size: 13px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  z-index: 2001;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  z-index: 2050;
   pointer-events: none;
   max-width: 85vw;
   text-align: center;
@@ -496,12 +501,13 @@ body { margin: 0; font-family: Arial, sans-serif; }
 
 @media (max-width: 768px) {
   #search-bar {
-    top: 64px;
+    top: 12px;
     left: 50%;
     transform: translateX(-50%);
     width: calc(100vw - 122px);
   }
   #legend { max-height: 50vh; margin-bottom: 10px; }
+  #coords-display { bottom: 148px; }
   #validation-panel { width: 90%; flex-direction: column; }
   #validation-panel button { width: 100%; }
 }
@@ -643,18 +649,10 @@ const layersControl = L.control.layers(
     'OpenStreetMap (secours)': osmFallback
   },
   null,
-  { position: 'topright', collapsed: true }
+  { position: 'bottomleft', collapsed: true }
 ).addTo(map);
 
 L.control.zoom({ position: 'topright' }).addTo(map);
-
-// Masque la liste de résultats de recherche quand on ouvre le sélecteur de fonds de carte
-map.on('baselayerchange', () => hideSearchResults());
-const layersContainer = layersControl.getContainer();
-if (layersContainer) {
-  layersContainer.addEventListener('mouseenter', hideSearchResults);
-  layersContainer.addEventListener('click', hideSearchResults);
-}
 
 /* ══ CLUSTERS PAR TYPE ═══════════════════════════════════════════════════ */
 if (typeof L.markerClusterGroup !== 'function') {
