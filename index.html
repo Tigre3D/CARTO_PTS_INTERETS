@@ -14,6 +14,17 @@
 body { margin: 0; font-family: Arial, sans-serif; }
 #map { height: 100dvh; }
 
+/* ── Priorité d'affichage des contrôles Leaflet ── */
+.leaflet-top.leaflet-right {
+  z-index: 1200;
+}
+.leaflet-control-layers-expanded {
+  z-index: 1250;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
+  border-radius: 10px !important;
+  padding: 8px 12px !important;
+}
+
 /* ── Spinner ── */
 #loader {
   position: fixed;
@@ -41,8 +52,8 @@ body { margin: 0; font-family: Arial, sans-serif; }
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(520px, calc(100vw - 120px));
-  z-index: 1100;
+  width: min(460px, calc(100vw - 140px));
+  z-index: 1050;
 }
 #search-input-wrap {
   display: flex;
@@ -76,7 +87,7 @@ body { margin: 0; font-family: Arial, sans-serif; }
   background: white;
   border-radius: 12px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-  max-height: 50vh;
+  max-height: 48vh;
   overflow-y: auto;
   display: none;
 }
@@ -147,7 +158,7 @@ body { margin: 0; font-family: Arial, sans-serif; }
   padding: 12px 18px 28px;
   transition: bottom 0.32s cubic-bezier(0.4, 0, 0.2, 1);
   overflow-y: auto;
-  z-index: 1000;
+  z-index: 1300;
 }
 #panel.open { bottom: 0; }
 
@@ -188,6 +199,12 @@ body { margin: 0; font-family: Arial, sans-serif; }
   text-decoration: none;
 }
 #content a:hover { text-decoration: underline; }
+
+.stars-display {
+  color: #f59e0b;
+  letter-spacing: 1px;
+  font-size: 15px;
+}
 
 .panel-actions {
   display: flex;
@@ -430,6 +447,46 @@ body { margin: 0; font-family: Arial, sans-serif; }
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+/* ── Sélecteur d'avis 1 à 5 étoiles ── */
+.star-picker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+.star-btn {
+  background: none;
+  border: none;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  color: #d1d5db;
+  padding: 2px;
+  transition: transform 0.1s, color 0.15s;
+}
+.star-btn.active {
+  color: #f59e0b;
+}
+.star-btn:hover {
+  transform: scale(1.12);
+}
+.star-clear-btn {
+  margin-left: 8px;
+  background: #f3f4f6;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: #555;
+  cursor: pointer;
+}
+.star-label-text {
+  margin-left: 6px;
+  font-size: 12px;
+  color: #666;
+}
+
 .modal-footer {
   display: flex;
   justify-content: flex-end;
@@ -438,7 +495,12 @@ body { margin: 0; font-family: Arial, sans-serif; }
 }
 
 @media (max-width: 768px) {
-  #search-bar { width: calc(100vw - 122px); }
+  #search-bar {
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 122px);
+  }
   #legend { max-height: 50vh; margin-bottom: 10px; }
   #validation-panel { width: 90%; flex-direction: column; }
   #validation-panel button { width: 100%; }
@@ -526,6 +588,22 @@ function formatDistance(meters) {
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
 }
 
+function parseRatingNumber(avisVal) {
+  const n = parseInt(String(avisVal || "").trim(), 10);
+  return (n >= 1 && n <= 5) ? n : 0;
+}
+
+function formatAvisHtml(avisVal) {
+  if (avisVal === null || avisVal === undefined || String(avisVal).trim() === "") return "";
+  const rating = parseRatingNumber(avisVal);
+  if (rating > 0) {
+    const filled = "★".repeat(rating);
+    const empty  = "☆".repeat(5 - rating);
+    return `<p><span>⭐</span><span><span class="stars-display">${filled}${empty}</span> (${rating}/5)</span></p>`;
+  }
+  return fieldHtml("⭐", avisVal);
+}
+
 /* ══ CARTE ═══════════════════════════════════════════════════════════════ */
 const map = L.map('map', { zoomControl: false }).setView([46.8, 2.5], 6);
 
@@ -558,7 +636,7 @@ const osmFallback = L.tileLayer(
   }
 );
 
-L.control.layers(
+const layersControl = L.control.layers(
   {
     'Plan IGN (par défaut)': ignPlan,
     'Photo aérienne IGN': ignOrtho,
@@ -569,6 +647,14 @@ L.control.layers(
 ).addTo(map);
 
 L.control.zoom({ position: 'topright' }).addTo(map);
+
+// Masque la liste de résultats de recherche quand on ouvre le sélecteur de fonds de carte
+map.on('baselayerchange', () => hideSearchResults());
+const layersContainer = layersControl.getContainer();
+if (layersContainer) {
+  layersContainer.addEventListener('mouseenter', hideSearchResults);
+  layersContainer.addEventListener('click', hideSearchResults);
+}
 
 /* ══ CLUSTERS PAR TYPE ═══════════════════════════════════════════════════ */
 if (typeof L.markerClusterGroup !== 'function') {
@@ -751,7 +837,7 @@ function openPanel(item) {
   const adresse   = item["Adresse"] || "";
   const contact   = item["Contact(s)"] || "";
   const phone     = item["Téléphone(s)"] || "";
-  const avis      = item["Avis"] || "";
+  const avis      = item["Avis"];
   const comm      = item["Commentaire"] || "";
   const dateCrea  = item["Date de création"] || "";
   const dateModif = item["Date de modification"] || "";
@@ -787,7 +873,7 @@ function openPanel(item) {
     ${fieldHtml("📍", adresse, mapsHref)}
     ${fieldHtml("👤", contact)}
     ${fieldHtml("📞", phone, telHref)}
-    ${fieldHtml("⭐", avis)}
+    ${formatAvisHtml(avis)}
     ${fieldHtml("💬", comm)}
     ${fieldHtml("📅", dateInfo)}
     <div class="panel-actions">
@@ -824,7 +910,10 @@ function openPanel(item) {
   panel.classList.add("open");
 }
 
-map.on('click', () => panel.classList.remove("open"));
+map.on('click', () => {
+  panel.classList.remove("open");
+  hideSearchResults();
+});
 
 let swipeY = 0;
 handle.addEventListener('touchstart', e => { swipeY = e.touches[0].clientY; }, { passive: true });
@@ -897,6 +986,44 @@ async function loadPois(showLoader = true) {
 
 loadPois(true);
 
+/* ══ SÉLECTEUR D'ÉTOILES ═════════════════════════════════════════════════ */
+function renderStarPickerHtml(initialRating = 0) {
+  const stars = [1, 2, 3, 4, 5].map(n =>
+    `<button type="button" class="star-btn ${n <= initialRating ? "active" : ""}" data-val="${n}" aria-label="${n} étoile${n > 1 ? "s" : ""}">★</button>`
+  ).join("");
+  return `
+    <div class="star-picker" id="star-picker">
+      ${stars}
+      <span class="star-label-text" id="star-label">${initialRating ? `${initialRating}/5` : "Non noté"}</span>
+      <button type="button" class="star-clear-btn" id="star-clear">Effacer</button>
+      <input type="hidden" name="Avis" id="avis-hidden" value="${initialRating || ""}" />
+    </div>
+  `;
+}
+
+function initStarPicker(container) {
+  const hidden = container.querySelector('#avis-hidden');
+  const label  = container.querySelector('#star-label');
+  const btns   = container.querySelectorAll('.star-btn');
+
+  function setRating(val) {
+    hidden.value = val > 0 ? String(val) : "";
+    label.textContent = val > 0 ? `${val}/5` : "Non noté";
+    btns.forEach(b => {
+      const v = parseInt(b.dataset.val, 10);
+      b.classList.toggle('active', v <= val);
+    });
+  }
+
+  btns.forEach(b => {
+    b.addEventListener('click', () => {
+      setRating(parseInt(b.dataset.val, 10));
+    });
+  });
+
+  container.querySelector('#star-clear').addEventListener('click', () => setRating(0));
+}
+
 /* ══ MODALES : CRÉATION (SANS PIN) & MODIF / SUPPR (AVEC PIN) ════════════ */
 const modalBackdrop = document.getElementById('modal-backdrop');
 const modalBox      = document.getElementById('modal-box');
@@ -959,7 +1086,7 @@ function openCreateModal(latlng, detectedAddress) {
       </div>
       <div class="form-group">
         <label>Avis</label>
-        <input type="text" name="Avis" placeholder="Ex : Très bien, accès facile…" />
+        ${renderStarPickerHtml(0)}
       </div>
       <div class="form-group">
         <label>Commentaire</label>
@@ -973,6 +1100,7 @@ function openCreateModal(latlng, detectedAddress) {
   `;
 
   modalBackdrop.classList.add('open');
+  initStarPicker(modalBox);
   modalBox.querySelector('#modal-cancel').addEventListener('click', closeModal);
 
   modalBox.querySelector('#create-form').addEventListener('submit', async e => {
@@ -1004,6 +1132,8 @@ function openCreateModal(latlng, detectedAddress) {
 
 /* Modification d'un point (protégée par code PIN) */
 function openEditModal(item) {
+  const initialRating = parseRatingNumber(item["Avis"]);
+
   modalBox.innerHTML = `
     <h4>✏️ Modifier le point (${escapeHtml(item.id)})</h4>
     <form id="edit-form">
@@ -1035,7 +1165,7 @@ function openEditModal(item) {
       </div>
       <div class="form-group">
         <label>Avis</label>
-        <input type="text" name="Avis" value="${escapeHtml(item["Avis"] || "")}" />
+        ${renderStarPickerHtml(initialRating)}
       </div>
       <div class="form-group">
         <label>Commentaire</label>
@@ -1053,6 +1183,7 @@ function openEditModal(item) {
   `;
 
   modalBackdrop.classList.add('open');
+  initStarPicker(modalBox);
   modalBox.querySelector('#modal-cancel').addEventListener('click', closeModal);
 
   modalBox.querySelector('#edit-form').addEventListener('submit', async e => {
