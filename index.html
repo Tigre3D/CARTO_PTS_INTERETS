@@ -60,6 +60,7 @@ body { margin: 0; font-family: Arial, sans-serif; }
   width: min(460px, calc(100vw - 140px));
   z-index: 1050;
 }
+#search-bar.hidden { display: none; }
 #search-input-wrap {
   display: flex;
   align-items: center;
@@ -255,7 +256,7 @@ body { margin: 0; font-family: Arial, sans-serif; }
   padding: 10px 14px;
   font-size: 12px;
   display: none;
-  min-width: 210px;
+  min-width: 220px;
   max-height: 65vh;
   overflow-y: auto;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
@@ -266,7 +267,7 @@ body { margin: 0; font-family: Arial, sans-serif; }
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .legend-bulk {
   font-size: 11px;
@@ -276,6 +277,25 @@ body { margin: 0; font-family: Arial, sans-serif; }
   border: none;
   padding: 0;
   text-decoration: underline;
+}
+.legend-combo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+}
+.legend-combo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: bold;
+  color: #1e293b;
 }
 .legend-item {
   display: flex;
@@ -324,7 +344,7 @@ body { margin: 0; font-family: Arial, sans-serif; }
 }
 #add-point-btn.hidden { display: none; }
 
-/* ── Mire (crosshair) ── */
+/* ── Mire (crosshair) jaune pulsant + consigne ── */
 #crosshair-container {
   position: fixed;
   inset: 0;
@@ -334,29 +354,62 @@ body { margin: 0; font-family: Arial, sans-serif; }
 }
 #crosshair-container.active { display: block; }
 
+#crosshair-hint {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(17, 24, 39, 0.9);
+  color: #fef08a;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: bold;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+  z-index: 2060;
+  white-space: nowrap;
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 #crosshair {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+#crosshair-ring {
+  position: absolute;
+  inset: -6px;
+  border: 2px solid rgba(250, 204, 21, 0.85);
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.65);
+  animation: crosshairPulse 1.5s ease-out infinite;
+}
+@keyframes crosshairPulse {
+  0% { transform: scale(0.75); opacity: 1; }
+  100% { transform: scale(1.45); opacity: 0; }
 }
 #crosshair::before, #crosshair::after {
   content: "";
   position: absolute;
-  background: #3266ad;
+  background: #facc15;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.65);
+  border-radius: 2px;
 }
 #crosshair::before {
-  width: 2px;
+  width: 3px;
   height: 100%;
   left: 50%;
   transform: translateX(-50%);
 }
 #crosshair::after {
   width: 100%;
-  height: 2px;
+  height: 3px;
   top: 50%;
   transform: translateY(-50%);
 }
@@ -536,7 +589,8 @@ body { margin: 0; font-family: Arial, sans-serif; }
 <button id="add-point-btn" type="button" aria-label="Ajouter un point">+</button>
 
 <div id="crosshair-container">
-  <div id="crosshair"></div>
+  <div id="crosshair-hint">Déplacer la mire au point souhaité</div>
+  <div id="crosshair"><div id="crosshair-ring"></div></div>
   <div id="coords-display">📍 Recherche de l'adresse…</div>
 </div>
 
@@ -654,7 +708,14 @@ const layersControl = L.control.layers(
 
 L.control.zoom({ position: 'topright' }).addTo(map);
 
-/* ══ CLUSTERS PAR TYPE ═══════════════════════════════════════════════════ */
+map.on('baselayerchange', () => hideSearchResults());
+const layersContainer = layersControl.getContainer();
+if (layersContainer) {
+  layersContainer.addEventListener('mouseenter', hideSearchResults);
+  layersContainer.addEventListener('click', hideSearchResults);
+}
+
+/* ══ CLUSTERS & COMBINAISON DE 2 TYPES MAX ═══════════════════════════════ */
 if (typeof L.markerClusterGroup !== 'function') {
   throw new Error("La bibliothèque Leaflet.markercluster n'a pas pu être chargée.");
 }
@@ -664,8 +725,16 @@ Object.keys(COLORS).forEach(type => {
   clusterGroups[type] = L.markerClusterGroup({ chunkedLoading: true });
 });
 
+const comboClusterGroup = L.markerClusterGroup({ chunkedLoading: true });
+
+// Ordre de sélection : permet de connaître les 2 types actifs dans l'ordre coché
+let selectedTypesOrder = Object.keys(COLORS);
 const filters = {};
 Object.keys(COLORS).forEach(key => filters[key] = true);
+
+function getActiveTypesInOrder() {
+  return selectedTypesOrder.filter(t => Boolean(filters[t]));
+}
 
 /* ══ MARQUEUR UTILISATEUR ════════════════════════════════════════════════ */
 const userIcon = L.divIcon({
@@ -740,7 +809,7 @@ refreshCtrl.onAdd = function () {
 };
 refreshCtrl.addTo(map);
 
-/* ══ LÉGENDE INTERACTIVE ═════════════════════════════════════════════════ */
+/* ══ LÉGENDE INTERACTIVE (AVEC MODE COMBO 2 TYPES MAX) ══════════════════ */
 const legendCtrl = L.control({ position: 'topleft' });
 legendCtrl.onAdd = function () {
   const container = L.DomUtil.create('div', 'legend-container');
@@ -753,6 +822,10 @@ legendCtrl.onAdd = function () {
         <button type="button" class="legend-bulk" id="check-all">Tous</button> ·
         <button type="button" class="legend-bulk" id="uncheck-all">Aucun</button>
       </span>
+    </div>
+    <div class="legend-combo-bar" id="combo-status">
+      <span class="legend-combo-badge" id="combo-label">Tous types actifs</span>
+      <button type="button" class="legend-bulk" id="combo-2max-btn">Max 2 types</button>
     </div>
   `;
 
@@ -771,24 +844,54 @@ legendCtrl.onAdd = function () {
   L.DomEvent.disableClickPropagation(leg);
   L.DomEvent.on(leg, 'touchstart touchend mousedown mouseup', L.DomEvent.stopPropagation);
 
+  function syncCheckboxesFromFilters() {
+    leg.querySelectorAll('.legend-checkbox').forEach(cb => {
+      cb.checked = Boolean(filters[cb.dataset.type]);
+    });
+  }
+
   leg.addEventListener('change', e => {
     if (e.target.classList.contains('legend-checkbox')) {
       const type = e.target.dataset.type;
+      const activeCount = getActiveTypesInOrder().length;
+
+      // Si l'utilisateur est en mode combinaison de 2 types max et tente d'en cocher un 3e
+      if (e.target.checked && activeCount >= 2 && activeCount < Object.keys(COLORS).length) {
+        e.target.checked = false;
+        alert("Vous pouvez sélectionner au maximum 2 types pour un repère bicolore (décochez-en un d'abord ou cliquez sur « Tous »).");
+        return;
+      }
+
       filters[type] = e.target.checked;
-      updateMarkersVisibility();
+      selectedTypesOrder = selectedTypesOrder.filter(t => t !== type);
+      if (e.target.checked) selectedTypesOrder.push(type);
+
+      rebuildMapMarkers();
     }
   });
 
   leg.querySelector('#check-all').addEventListener('click', () => {
     Object.keys(filters).forEach(k => filters[k] = true);
-    leg.querySelectorAll('.legend-checkbox').forEach(cb => cb.checked = true);
-    updateMarkersVisibility();
+    selectedTypesOrder = Object.keys(COLORS);
+    syncCheckboxesFromFilters();
+    rebuildMapMarkers();
   });
 
   leg.querySelector('#uncheck-all').addEventListener('click', () => {
     Object.keys(filters).forEach(k => filters[k] = false);
-    leg.querySelectorAll('.legend-checkbox').forEach(cb => cb.checked = false);
-    updateMarkersVisibility();
+    selectedTypesOrder = [];
+    syncCheckboxesFromFilters();
+    rebuildMapMarkers();
+  });
+
+  // Raccourci pratique : sélectionne les 2 premiers types (ex: Hôtel + CEREMA) pour tester aussitôt le repère bicolore
+  leg.querySelector('#combo-2max-btn').addEventListener('click', () => {
+    const keys = Object.keys(COLORS);
+    const pair = keys.slice(0, 2);
+    keys.forEach(k => filters[k] = pair.includes(k));
+    selectedTypesOrder = [...pair];
+    syncCheckboxesFromFilters();
+    rebuildMapMarkers();
   });
 
   const btn = document.createElement('div');
@@ -805,14 +908,24 @@ legendCtrl.onAdd = function () {
 };
 legendCtrl.addTo(map);
 
-function updateMarkersVisibility() {
-  Object.entries(clusterGroups).forEach(([type, group]) => {
-    if (filters[type]) {
-      if (!map.hasLayer(group)) map.addLayer(group);
-    } else {
-      if (map.hasLayer(group)) map.removeLayer(group);
-    }
-  });
+function updateComboBanner() {
+  const labelEl = document.getElementById('combo-label');
+  if (!labelEl) return;
+  const active = getActiveTypesInOrder();
+  if (active.length === 2) {
+    const c1 = COLORS[active[0]] || COLORS["Autre"];
+    const c2 = COLORS[active[1]] || COLORS["Autre"];
+    labelEl.innerHTML = `
+      <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:linear-gradient(90deg, ${c1} 50%, ${c2} 50%);border:1px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,0.25);"></span>
+      <span>${escapeHtml(active[0])} + ${escapeHtml(active[1])}</span>
+    `;
+  } else if (active.length === 0) {
+    labelEl.textContent = "Aucun type sélectionné";
+  } else if (active.length === Object.keys(COLORS).length) {
+    labelEl.textContent = "Tous types actifs";
+  } else {
+    labelEl.textContent = `${active.length} types actifs`;
+  }
 }
 
 /* ══ PANNEAU BAS ═════════════════════════════════════════════════════════ */
@@ -919,8 +1032,25 @@ handle.addEventListener('touchmove', e => {
   if (e.touches[0].clientY - swipeY > 60) panel.classList.remove("open");
 }, { passive: true });
 
-/* ══ ICÔNES POI & RENDU ══════════════════════════════════════════════════ */
-function makePOIIcon(type) {
+/* ══ ICÔNES POI (UNIE OU BICOLORE GAUCHE/DROITE) & RENDU ════════════════ */
+function makePOIIcon(type, comboPair = null) {
+  if (comboPair && comboPair.length === 2) {
+    const leftColor  = COLORS[comboPair[0]] || COLORS["Autre"];
+    const rightColor = COLORS[comboPair[1]] || COLORS["Autre"];
+    return L.divIcon({
+      className: 'poi-marker poi-combo',
+      html: `
+        <div style="
+          width:24px;height:24px;border-radius:50%;
+          border:3px solid white;box-shadow:0 1px 6px rgba(0,0,0,0.45);
+          background:linear-gradient(90deg, ${escapeHtml(leftColor)} 50%, ${escapeHtml(rightColor)} 50%);
+        "></div>
+      `,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12]
+    });
+  }
+
   const color = COLORS[type] || COLORS["Autre"];
   return L.divIcon({
     className: 'poi-marker',
@@ -930,30 +1060,54 @@ function makePOIIcon(type) {
   });
 }
 
-function renderPois(data) {
-  allItems = Array.isArray(data) ? data : [];
+function rebuildMapMarkers() {
+  updateComboBanner();
+
   Object.values(clusterGroups).forEach(g => {
     g.clearLayers();
     if (map.hasLayer(g)) map.removeLayer(g);
   });
+  comboClusterGroup.clearLayers();
+  if (map.hasLayer(comboClusterGroup)) map.removeLayer(comboClusterGroup);
+
+  const activeTypes = getActiveTypesInOrder();
+  const isComboMode = activeTypes.length === 2;
 
   allItems.forEach(item => {
     const lat = parseCoord(item["Latitude"]);
     const lon = parseCoord(item["Longitude"]);
     if (isNaN(lat) || isNaN(lon)) return;
 
-    const type  = item["Type de point d'intérêt"] || "Autre";
-    const group = clusterGroups[type] || clusterGroups["Autre"];
+    const type = item["Type de point d'intérêt"] || "Autre";
+    if (!filters[type]) return;
 
-    L.marker([lat, lon], { icon: makePOIIcon(type) })
-      .on('click', function (e) {
-        L.DomEvent.stopPropagation(e);
-        openPanel(item);
-      })
-      .addTo(group);
+    const marker = L.marker([lat, lon], {
+      icon: makePOIIcon(type, isComboMode ? activeTypes : null)
+    }).on('click', function (e) {
+      L.DomEvent.stopPropagation(e);
+      openPanel(item);
+    });
+
+    if (isComboMode) {
+      marker.addTo(comboClusterGroup);
+    } else {
+      const group = clusterGroups[type] || clusterGroups["Autre"];
+      marker.addTo(group);
+    }
   });
 
-  updateMarkersVisibility();
+  if (isComboMode) {
+    map.addLayer(comboClusterGroup);
+  } else {
+    Object.entries(clusterGroups).forEach(([type, group]) => {
+      if (filters[type]) map.addLayer(group);
+    });
+  }
+}
+
+function renderPois(data) {
+  allItems = Array.isArray(data) ? data : [];
+  rebuildMapMarkers();
 }
 
 async function loadPois(showLoader = true) {
@@ -1257,6 +1411,7 @@ function openDeleteModal(item) {
 }
 
 /* ══ RECHERCHE (ADRESSE BAN + POINTS EXISTANTS) ══════════════════════════ */
+const searchBar     = document.getElementById('search-bar');
 const searchInput   = document.getElementById('search-input');
 const searchClear   = document.getElementById('search-clear');
 const searchResults = document.getElementById('search-results');
@@ -1378,6 +1533,7 @@ let geocodeController = null;
 addPointBtn.addEventListener('click', () => {
   panel.classList.remove('open');
   hideSearchResults();
+  searchBar.classList.add('hidden');
   addPointBtn.classList.add('hidden');
   crosshairContainer.classList.add('active');
   validationPanel.classList.add('active');
@@ -1440,6 +1596,7 @@ function resetCrosshair() {
   crosshairContainer.classList.remove('active');
   validationPanel.classList.remove('active');
   addPointBtn.classList.remove('hidden');
+  searchBar.classList.remove('hidden');
   map.off('move', updateCoords);
   clearTimeout(geocodeTimer);
   if (geocodeController) geocodeController.abort();
