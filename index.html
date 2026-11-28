@@ -487,6 +487,38 @@ body { margin: 0; font-family: Arial, sans-serif; }
   gap: 8px;
 }
 
+/* ── Champ mot de passe avec bouton œil ── */
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.password-wrap input {
+  padding-right: 40px;
+}
+.toggle-pin-btn {
+  position: absolute;
+  right: 6px;
+  background: none;
+  border: none;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 6px;
+  color: #555;
+  border-radius: 6px;
+}
+.toggle-pin-btn:hover {
+  background: #f3f4f6;
+}
+.sr-username-trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ── Sélecteur d'avis 1 à 5 étoiles ── */
 .star-picker {
   display: flex;
@@ -589,7 +621,7 @@ body { margin: 0; font-family: Arial, sans-serif; }
 
 <script>
 /* ══ CONFIG ══════════════════════════════════════════════════════════════ */
-const API_URL   = "https://script.google.com/macros/s/AKfycbx5bK1fgdtIhF38Q3dZOQfM3rsP4il3Re-Tju12H5WdHOQSBrdhm-g8WEi5T-bjzJsGrA/exec";
+const API_URL   = "https://script.google.com/macros/s/AKfycbwhu0K8HsyMV6SrdNZOvmqDvy9Tafj8O1M_5Jr_x4VaoORPHkkATPmEbvLbizMXFly9gw/exec";
 const CACHE_KEY = "carte_mobile_pois_v2";
 
 const COLORS = {
@@ -627,6 +659,18 @@ function isSafeHref(href) {
 function formatDistance(meters) {
   if (typeof meters !== "number" || isNaN(meters)) return null;
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+}
+
+// Restaure le "0" initial si un numéro à 9 chiffres a perdu son zéro (ex: 612345678 -> 0612345678)
+function normalizePhone(val) {
+  if (val === null || val === undefined) return "";
+  let s = String(val).trim();
+  if (!s || s === "undefined" || s === "null") return "";
+  const digitsOnly = s.replace(/\D/g, "");
+  if (!s.startsWith("0") && !s.startsWith("+") && /^[1-9]\d{8}$/.test(digitsOnly)) {
+    return "0" + digitsOnly;
+  }
+  return s;
 }
 
 function parseRatingNumber(avisVal) {
@@ -872,11 +916,20 @@ function fieldHtml(icon, value, href) {
   return `<p><span>${safeIcon}</span><span>${inner}</span></p>`;
 }
 
+function phoneLinkHtml(phoneVal) {
+  const norm = normalizePhone(phoneVal);
+  if (!norm) return "";
+  const cleanPhone = norm.replace(/[^+\d]/g, "");
+  const telHref = cleanPhone ? `tel:${cleanPhone}` : null;
+  return fieldHtml("📞", norm, telHref);
+}
+
 function openPanel(item) {
   const type      = item["Type de point d'intérêt"] || "Point d'intérêt";
   const adresse   = item["Adresse"] || "";
   const contact   = item["Contact(s)"] || "";
-  const phone     = item["Téléphone(s)"] || "";
+  const phone1    = normalizePhone(item["Téléphone(s)"]);
+  const phone2    = normalizePhone(item["Téléphone 2"]);
   const avis      = item["Avis"];
   const comm      = item["Commentaire"] || "";
   const dateCrea  = item["Date de création"] || "";
@@ -899,9 +952,6 @@ function openPanel(item) {
     ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`
     : (adresse ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(adresse)}` : null);
 
-  const cleanPhone = String(phone).replace(/[^+\d]/g, "");
-  const telHref  = cleanPhone ? `tel:${cleanPhone}` : null;
-
   const dateInfo = dateModif
     ? `Créé le ${dateCrea || "—"} (modifié le ${dateModif})`
     : (dateCrea ? `Créé le ${dateCrea}` : "");
@@ -912,7 +962,8 @@ function openPanel(item) {
     ${distText ? fieldHtml("📏", `À ${distText} de votre position`) : ""}
     ${fieldHtml("📍", adresse, mapsHref)}
     ${fieldHtml("👤", contact)}
-    ${fieldHtml("📞", phone, telHref)}
+    ${phoneLinkHtml(phone1)}
+    ${phoneLinkHtml(phone2)}
     ${formatAvisHtml(avis)}
     ${fieldHtml("💬", comm)}
     ${fieldHtml("📅", dateInfo)}
@@ -931,7 +982,8 @@ function openPanel(item) {
   }
 
   content.querySelector('#btn-share').addEventListener('click', async () => {
-    const shareText = `${type}${adresse ? " — " + adresse : ""}${hasCoords ? ` (${lat.toFixed(5)}, ${lon.toFixed(5)})` : ""}`;
+    const phones = [phone1, phone2].filter(Boolean).join(" / ");
+    const shareText = `${type}${adresse ? " — " + adresse : ""}${phones ? " — Tél : " + phones : ""}${hasCoords ? ` (${lat.toFixed(5)}, ${lon.toFixed(5)})` : ""}`;
     if (navigator.share) {
       try { await navigator.share({ title: type, text: shareText }); return; } catch {}
     }
@@ -1064,6 +1116,31 @@ function initStarPicker(container) {
   container.querySelector('#star-clear').addEventListener('click', () => setRating(0));
 }
 
+/* ══ CHAMP PIN AVEC BOUTON ŒIL & ISOLATION GESTIONNAIRE MDP ═════════════ */
+function renderPinFieldHtml(trapValue = "pin-poi") {
+  return `
+    <div class="form-group">
+      <label for="pin-input">Code PIN *</label>
+      <input type="text" name="username" class="sr-username-trap" tabindex="-1" aria-hidden="true" autocomplete="username" value="${escapeHtml(trapValue)}" />
+      <div class="password-wrap">
+        <input id="pin-input" type="password" name="pin" required placeholder="Votre code PIN" autocomplete="current-password" />
+        <button type="button" class="toggle-pin-btn" id="toggle-pin-btn" aria-label="Afficher ou masquer le code PIN" title="Afficher / masquer">👁</button>
+      </div>
+    </div>
+  `;
+}
+
+function initPinToggle(container) {
+  const input = container.querySelector('#pin-input');
+  const btn   = container.querySelector('#toggle-pin-btn');
+  if (!input || !btn) return;
+  btn.addEventListener('click', () => {
+    const isHidden = input.type === 'password';
+    input.type = isHidden ? 'text' : 'password';
+    btn.textContent = isHidden ? '🙈' : '👁';
+  });
+}
+
 /* ══ MODALES : CRÉATION (SANS PIN) & MODIF / SUPPR (AVEC PIN) ════════════ */
 const modalBackdrop = document.getElementById('modal-backdrop');
 const modalBox      = document.getElementById('modal-box');
@@ -1120,9 +1197,15 @@ function openCreateModal(latlng, detectedAddress) {
         <label>Contact(s)</label>
         <input type="text" name="Contact(s)" placeholder="Nom, fonction…" />
       </div>
-      <div class="form-group">
-        <label>Téléphone(s)</label>
-        <input type="tel" name="Téléphone(s)" placeholder="06 00 00 00 00" />
+      <div class="form-row-2">
+        <div class="form-group">
+          <label>Téléphone 1</label>
+          <input type="tel" name="Téléphone(s)" placeholder="06 00 00 00 00" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label>Téléphone 2</label>
+          <input type="tel" name="Téléphone 2" placeholder="03 00 00 00 00" autocomplete="off" />
+        </div>
       </div>
       <div class="form-group">
         <label>Avis</label>
@@ -1152,9 +1235,14 @@ function openCreateModal(latlng, detectedAddress) {
     const fd = new FormData(e.target);
     const fields = {};
     for (const [k, v] of fd.entries()) {
-      fields[k] = (k === "Latitude" || k === "Longitude")
-        ? String(v).trim().replace(",", ".")
-        : String(v).trim();
+      const valStr = String(v).trim();
+      if (k === "Latitude" || k === "Longitude") {
+        fields[k] = valStr.replace(",", ".");
+      } else if (k === "Téléphone(s)" || k === "Téléphone 2") {
+        fields[k] = normalizePhone(valStr);
+      } else {
+        fields[k] = valStr;
+      }
     }
 
     try {
@@ -1173,6 +1261,8 @@ function openCreateModal(latlng, detectedAddress) {
 /* Modification d'un point (protégée par code PIN) */
 function openEditModal(item) {
   const initialRating = parseRatingNumber(item["Avis"]);
+  const phone1Val = normalizePhone(item["Téléphone(s)"]);
+  const phone2Val = normalizePhone(item["Téléphone 2"]);
 
   modalBox.innerHTML = `
     <h4>✏️ Modifier le point (${escapeHtml(item.id)})</h4>
@@ -1199,9 +1289,15 @@ function openEditModal(item) {
         <label>Contact(s)</label>
         <input type="text" name="Contact(s)" value="${escapeHtml(item["Contact(s)"] || "")}" />
       </div>
-      <div class="form-group">
-        <label>Téléphone(s)</label>
-        <input type="text" name="Téléphone(s)" value="${escapeHtml(item["Téléphone(s)"] || "")}" />
+      <div class="form-row-2">
+        <div class="form-group">
+          <label>Téléphone 1</label>
+          <input type="tel" name="Téléphone(s)" value="${escapeHtml(phone1Val)}" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label>Téléphone 2</label>
+          <input type="tel" name="Téléphone 2" value="${escapeHtml(phone2Val)}" autocomplete="off" />
+        </div>
       </div>
       <div class="form-group">
         <label>Avis</label>
@@ -1211,10 +1307,7 @@ function openEditModal(item) {
         <label>Commentaire</label>
         <textarea name="Commentaire" rows="2">${escapeHtml(item["Commentaire"] || "")}</textarea>
       </div>
-      <div class="form-group">
-        <label>Code PIN *</label>
-        <input type="password" name="pin" required placeholder="Votre code PIN" autocomplete="off" />
-      </div>
+      ${renderPinFieldHtml("edit-" + (item.id || "poi"))}
       <div class="modal-footer">
         <button type="button" class="action-btn btn-share" id="modal-cancel">Annuler</button>
         <button type="submit" class="action-btn btn-primary" id="modal-submit">Enregistrer</button>
@@ -1224,6 +1317,7 @@ function openEditModal(item) {
 
   modalBackdrop.classList.add('open');
   initStarPicker(modalBox);
+  initPinToggle(modalBox);
   modalBox.querySelector('#modal-cancel').addEventListener('click', closeModal);
 
   modalBox.querySelector('#edit-form').addEventListener('submit', async e => {
@@ -1236,10 +1330,15 @@ function openEditModal(item) {
     const pin = fd.get("pin");
     const fields = {};
     for (const [k, v] of fd.entries()) {
-      if (k === "pin") continue;
-      fields[k] = (k === "Latitude" || k === "Longitude")
-        ? String(v).trim().replace(",", ".")
-        : String(v).trim();
+      if (k === "pin" || k === "username") continue;
+      const valStr = String(v).trim();
+      if (k === "Latitude" || k === "Longitude") {
+        fields[k] = valStr.replace(",", ".");
+      } else if (k === "Téléphone(s)" || k === "Téléphone 2") {
+        fields[k] = normalizePhone(valStr);
+      } else {
+        fields[k] = valStr;
+      }
     }
 
     try {
@@ -1264,10 +1363,7 @@ function openDeleteModal(item) {
       ${escapeHtml(item["Adresse"] || item.id)}
     </p>
     <form id="del-form">
-      <div class="form-group">
-        <label>Code PIN pour confirmer *</label>
-        <input type="password" name="pin" required placeholder="Votre code PIN" autocomplete="off" />
-      </div>
+      ${renderPinFieldHtml("del-" + (item.id || "poi"))}
       <div class="modal-footer">
         <button type="button" class="action-btn btn-share" id="modal-cancel">Annuler</button>
         <button type="submit" class="action-btn btn-del" id="modal-submit">Supprimer</button>
@@ -1276,6 +1372,7 @@ function openDeleteModal(item) {
   `;
 
   modalBackdrop.classList.add('open');
+  initPinToggle(modalBox);
   modalBox.querySelector('#modal-cancel').addEventListener('click', closeModal);
 
   modalBox.querySelector('#del-form').addEventListener('submit', async e => {
@@ -1332,6 +1429,8 @@ searchInput.addEventListener('input', () => {
         it["Type de point d'intérêt"],
         it["Adresse"],
         it["Contact(s)"],
+        normalizePhone(it["Téléphone(s)"]),
+        normalizePhone(it["Téléphone 2"]),
         it["Commentaire"]
       ].filter(Boolean).join(" ").toLowerCase();
       return hay.includes(qLower);
